@@ -401,7 +401,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             </span>
             <div>
               <h2 id={titleId}>{t("Cài đặt")}</h2>
-              <p>{t("CIT Voice Studio · Tuỳ chỉnh không gian làm việc")}</p>
+              <p>{t("VOICE STUDIO · Tuỳ chỉnh không gian làm việc")}</p>
             </div>
           </div>
           <button

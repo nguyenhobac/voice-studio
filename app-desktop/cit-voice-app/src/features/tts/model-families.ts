@@ -29,10 +29,24 @@ export function buildCards(
     .filter((card) => card.variants.length > 0);
 }
 
-/** Bản hợp với máy: bản GPU đầu tiên chạy được, không có thì bản CPU đầu tiên. */
+/** Bản hợp với máy: Apple Silicon ưu tiên MPS (MACMINI), máy khác ưu tiên CUDA rồi CPU. */
 export function bestVariant(card: FamilyCard): FamilyVariant | undefined {
   const usable = card.variants.filter((v) => v.model.compatible !== false);
-  return usable.find((v) => v.model.device === "cuda") ?? usable[0];
+  const isMac =
+    typeof navigator !== "undefined" &&
+    /Mac/i.test(navigator.platform || navigator.userAgent || "");
+  if (isMac) {
+    return (
+      usable.find((v) => v.model.device === "mps") ??
+      usable.find((v) => v.model.device === "cpu") ??
+      usable[0]
+    );
+  }
+  return (
+    usable.find((v) => v.model.device === "cuda") ??
+    usable.find((v) => v.model.device === "cpu") ??
+    usable[0]
+  );
 }
 
 /** Bản hiện sẵn trên thẻ: người dùng vừa chọn > đang dùng > (khi lọc "Đã tải")

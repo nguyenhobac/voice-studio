@@ -113,7 +113,7 @@ Chỉ gửi yêu cầu tạo giọng khi `/health` trả `status: "ok"`. `/strea
 """
 
 app = FastAPI(
-    title="CIT Voice Studio TTS API",
+    title="VOICE STUDIO TTS API",
     version=APP_VERSION,
     description=DOCS_DESCRIPTION,
     docs_url=None,  # apps/api_docs.py: /docs theo ngôn ngữ
@@ -502,6 +502,35 @@ def _load_model_instance(model_name: str, device: str):
             }
             if gpu:
                 current_model_info["gpu_name"] = gpu_name()
+        elif model_name == model_catalog.MACMINI_ID:
+            os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
+            use_mps = False
+            if _torch_installed():
+                try:
+                    import torch
+                    use_mps = bool(getattr(torch.backends, "mps", None) and torch.backends.mps.is_available())
+                except Exception:
+                    use_mps = False
+            if use_mps:
+                vieneu = Vieneu(mode="v3turbo", backend="pytorch", device="mps", dtype="float32")
+                current_model_info = {
+                    "name": model_catalog.MACMINI_ID,
+                    "backend": "pytorch",
+                    "precision": "fp32",
+                    "device": "mps",
+                    "gpu_name": "Apple M4 (Metal / MPS)",
+                    "sample_rate": 48_000,
+                }
+            else:
+                print("⚠️ Không phát hiện PyTorch MPS (Metal) — tự động fallback sang ONNX CPU.")
+                vieneu = Vieneu(mode="v3turbo", backend="onnx", precision="int8")
+                current_model_info = {
+                    "name": model_catalog.MACMINI_ID,
+                    "backend": "onnx",
+                    "precision": "int8",
+                    "device": "cpu",
+                    "sample_rate": 48_000,
+                }
         elif "gpu" in model_name.lower():
             # v3 Turbo chạy PyTorch/CUDA. Đây là đường DUY NHẤT dùng được GPU cho v3:
             # engine ONNX hardcode CPUExecutionProvider. Nó cũng mở khoá static
@@ -2550,6 +2579,8 @@ def list_available_models():
     has_torch = _torch_installed()
     return {
         "current": current_model_info,
+        "apple_silicon": model_catalog.is_apple_silicon(),
+        "default_model": model_catalog.default_model_id(),
         "gpu": {"available": cuda_is_available(), "name": gpu_name() if has_cuda and has_torch else None},
         "models": [
             _mo_ta_model(s, has_torch=has_torch, has_cuda=has_cuda)

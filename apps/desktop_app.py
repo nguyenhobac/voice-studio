@@ -117,7 +117,7 @@ from apps.server_settings import setup_port
 from apps import remote_access
 from apps.single_instance import SingleInstance, bring_window_to_front
 
-WINDOW_TITLE = "CIT Voice Studio - AI Text to Speech"
+WINDOW_TITLE = "VOICE STUDIO - AI Text to Speech"
 _instance = SingleInstance()
 
 PORT = setup_port()
@@ -181,7 +181,8 @@ def webview2_available() -> bool:
 
 
 # Kich thuoc cua so mong muon. Chi la MONG MUON - luon bi kep lai cho vua man hinh.
-WINDOW_PREFERRED = (1120, 720)
+# Tren macOS (QHD 2560x1440 / FHD 1920x1080), mo rong 1440x920 va gioi han <= 90% vung lam viec.
+WINDOW_PREFERRED = (1440, 920) if sys.platform == "darwin" else (1120, 720)
 WINDOW_MIN = (800, 500)
 # Chua mep cho cua so khong dinh sat vien vung lam viec.
 WINDOW_MARGIN = 16
@@ -213,9 +214,11 @@ def fit_window_to_screen(work, preferred=WINDOW_PREFERRED, minimum=WINDOW_MIN):
     min_w = min(int(minimum[0]), ww)
     min_h = min(int(minimum[1]), wh)
 
-    # Kich thuoc: lay theo mong muon, nhung khong qua vung lam viec tru mep.
-    w = min(int(preferred[0]), max(min_w, ww - WINDOW_MARGIN))
-    h = min(int(preferred[1]), max(min_h, wh - WINDOW_MARGIN))
+    # Kich thuoc: lay theo mong muon, nhung khong qua vung lam viec tru mep (va <= 90% tren macOS).
+    max_w = int(ww * 0.9) if sys.platform == "darwin" else ww - WINDOW_MARGIN
+    max_h = int(wh * 0.9) if sys.platform == "darwin" else wh - WINDOW_MARGIN
+    w = min(int(preferred[0]), max(min_w, max_w))
+    h = min(int(preferred[1]), max(min_h, max_h))
     w = max(min_w, min(w, ww))
     h = max(min_h, min(h, wh))
 
@@ -237,6 +240,16 @@ def _primary_work_area_logical():
     cửa sổ bé tí trên màn 4K. Nên phải so với độ phân giải thật lấy từ
     EnumDisplaySettings để biết đang ở trạng thái nào.
     """
+    if sys.platform == "darwin":
+        try:
+            from AppKit import NSScreen  # type: ignore
+            screen = NSScreen.mainScreen()
+            if screen is not None:
+                vf = screen.visibleFrame()
+                return (int(vf.origin.x), int(vf.origin.y), int(vf.size.width), int(vf.size.height))
+        except Exception:
+            return None
+        return None
     if sys.platform != "win32":
         return None
     try:
@@ -948,6 +961,7 @@ def main():
             background_color="#f3f8f8",
             hidden=True,
             resizable=True,
+            zoomable=True,
             text_select=True,
             js_api=desktop_api,
             **geom,

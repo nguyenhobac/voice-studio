@@ -9,11 +9,13 @@ KHÔNG import torch / onnxruntime / transformers ở top level: module này bị
 """
 from __future__ import annotations
 
+import platform
 import sys
 from dataclasses import dataclass, field
 from typing import Optional, Tuple
 
 V3_REPO = "pnnbao-ump/VieNeu-TTS-v3-Turbo"
+MACMINI_ID = "VieNeu-TTS-v3-Turbo (MACMINI)"
 NANO_REPO = "pnnbao-ump/VieNeu-TTS-v3-Nano"
 NANO_FILES: Tuple[str, ...] = (
     "text_encoder.onnx", "duration_predictor.onnx", "vector_estimator.onnx",
@@ -261,6 +263,31 @@ MODELS: Tuple[ModelSpec, ...] = (
         device="cuda",
     ),
     ModelSpec(
+        id=MACMINI_ID,
+        name="VieNeu-TTS v3 Turbo (MACMINI · Apple M4 Metal - Mặc định)",
+        description=(
+            "Tối ưu cho Apple Silicon (Apple M4 · 10-core GPU · Metal 4). Chạy PyTorch MPS "
+            "(fp32, bật PYTORCH_ENABLE_MPS_FALLBACK=1), tự fallback về CPU nếu không có MPS/PyTorch."
+        ),
+        sources=(
+            RepoFiles(
+                repo=V3_REPO,
+                patterns=("update/*", "*.onnx", "config.json"),
+                markers=("update/model.safetensors", "speaker_encoder.onnx"),
+            ),
+            RepoFiles(
+                repo=CODEC_REPO_TORCH,
+                patterns=("*.json", "*.py", "*.safetensors"),
+                markers=("config.json",),
+            ),
+        ),
+        requires=(),
+        approx_bytes=419 * 1024 * 1024,
+        precision="fp32",
+        device="mps",
+        note="Mặc định trên macOS Apple Silicon (Apple M4 Metal 4). Tự fallback sang CPU nếu thiếu MPS/PyTorch.",
+    ),
+    ModelSpec(
         id="VieNeu-TTS-v3-Turbo (fp32)",
         name="VieNeu-TTS v3 Turbo (FP32 Studio Quality)",
         description="Chất lượng âm thanh phòng thu 48kHz tối đa, hỗ trợ clone giọng và tag cảm xúc.",
@@ -479,12 +506,23 @@ class ModelFamily:
     emotions: bool = False
 
 
+def is_apple_silicon() -> bool:
+    """True khi đang chạy trên macOS Apple Silicon (M1/M2/M3/M4...)."""
+    return sys.platform == "darwin" and platform.machine().lower() in ("arm64", "aarch64")
+
+
+def default_model_id() -> str:
+    """Mô hình mặc định theo phần cứng: MACMINI (MPS) trên Apple Silicon, còn lại CPU nhẹ."""
+    return MACMINI_ID if is_apple_silicon() else BUNDLED_MODEL_ID
+
+
 # Họ đầu tiên là họ được đề xuất cho người mới.
 MODEL_FAMILIES: Tuple[ModelFamily, ...] = (
     ModelFamily(
         "vieneu-v3", "VieNeu-TTS v3 Turbo", "vi",
         "Mô hình chính của ứng dụng, 25 giọng có sẵn.",
-        ((BUNDLED_MODEL_ID, "CPU nhẹ"),
+        ((MACMINI_ID, "MACMINI (mặc định)"),
+         (BUNDLED_MODEL_ID, "CPU nhẹ"),
          ("VieNeu-TTS-v3-Turbo (GPU)", "GPU"),
          ("VieNeu-TTS-v3-Turbo (fp32)", "CPU chất lượng cao")),
         emotions=True,

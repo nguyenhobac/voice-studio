@@ -228,7 +228,7 @@ export const UpdateDialog: React.FC<{
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="font-bold text-base text-foreground" id={titleId}>
-                CIT Voice Studio
+                VOICE STUDIO
               </h2>
               <span className="update-dialog-badge">{t("Cập nhật")}</span>
             </div>
